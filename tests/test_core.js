@@ -1,0 +1,31 @@
+const assert=require('assert');const C=require('../core.js');let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name)};
+t('coordinates',()=>assert.deepStrictEqual(C.parseCoordinates('48.8566, 2.3522'),{lat:48.8566,lon:2.3522}));
+t('bad coordinates',()=>assert.strictEqual(C.parseCoordinates('999,2'),null));
+t('haversine',()=>assert(C.haversine({lat:48.85,lon:2.35},{lat:48.86,lon:2.36})>1000));
+t('France layer 1950',()=>assert.strictEqual(C.layerForYear(1950,48.85,2.35),'ign1950'));
+t('France layer 1970',()=>assert.strictEqual(C.layerForYear(1970,48.85,2.35),'ign1965'));
+t('world historical layer',()=>assert.strictEqual(C.layerForYear(1900,40.7,-74),'ohm'));
+t('era styles',()=>{assert.strictEqual(C.eraStyle(1750),'blueprint');assert.strictEqual(C.eraStyle(1890),'sepia');assert.strictEqual(C.eraStyle(1930),'mono');assert.strictEqual(C.eraStyle(2026),'real');});
+t('building dates',()=>{assert.strictEqual(C.visibleAtYear({start_date:'1901'},1890),'future');assert.strictEqual(C.visibleAtYear({start_date:'1901'},1950),'present');assert.strictEqual(C.visibleAtYear({end_date:'1944'},1950),'gone');});
+t('height tags',()=>{assert.strictEqual(C.buildingHeight({height:'24'}),24);assert.strictEqual(C.buildingHeight({'building:levels':'4'}),12.4);});
+t('share roundtrip',()=>{const s=C.shareParams({lat:48.85,lon:2.35,year:1950,layer:'auto',style:'mono',name:'Paris'});const r=C.readShareParams('?'+s);assert.strictEqual(r.year,1950);assert.strictEqual(r.name,'Paris');});
+t('tile Paris',()=>{const tile=C.tileFor(48.8566,2.3522,15);assert(tile.x>16000&&tile.y>11000);});
+t('IGN url',()=>assert(C.ignTileUrl('ign1950',15,16597,11273).includes('ORTHOPHOTOS.1950-1965')));
+t('Google links official',()=>assert(C.googleLinks(48.85,2.35,'Paris').street.includes('google.com/maps')));
+console.log(`\n${n}/${n} tests passed`);
+// Walk engine core checks (appended; summary line above remains from base suite)
+const square=[{x:-5,y:-5},{x:5,y:-5},{x:5,y:5},{x:-5,y:5}];
+t('projection roundtrip',()=>{const o={lat:48.8566,lon:2.3522};const p=C.project(48.8576,2.3532,o);const q=C.unproject(p.x,p.y,o);assert(Math.abs(q.lat-48.8576)<1e-9&&Math.abs(q.lon-2.3532)<1e-9);});
+t('collision inside building',()=>assert(C.collides({x:0,y:0},[{local:square}])));
+t('collision slide',()=>{const r=C.moveWithCollision({x:-8,y:0},6,3,[{local:square}]);assert(r.moved&&r.x===-8&&r.y===3);});
+t('zone key center',()=>{const k=C.zoneKey(48.8566,2.3522);const c=C.zoneCenter(k);assert(Math.abs(c.lat-48.8566)<.004);});
+t('LOD battery',()=>{assert.strictEqual(C.lodForDistance(50,'battery'),2);assert.strictEqual(C.lodForDistance(500,'battery'),0);});
+t('era palette vehicles',()=>{assert(C.paletteForYear(1950,48,2).wall.length>2);assert.strictEqual(C.eraDetails(1950).vehicles,'classic-car');assert.strictEqual(C.eraDetails(2010).vehicles,'modern-car');});
+t('hex validation',()=>{assert(C.validHex('#aabbcc'));assert(!C.validHex('red'));});
+console.log('walk core checks passed');
+// Camera-first checks: heading, date wheel, capture names, GPS anchoring
+t('heading wraps smoothly',()=>{assert.strictEqual(C.normalizeHeading(370),10);assert.strictEqual(C.headingDelta(350,10),20);assert.strictEqual(C.smoothHeading(350,10,.5),0);});
+t('date wheel changes year',()=>{assert.strictEqual(C.yearFromWheel(1950,-100),1951);assert.strictEqual(C.yearFromWheel(1950,100,true),1940);assert.strictEqual(C.yearFromWheel(2026,-100),2026);});
+t('capture filename place year',()=>assert.strictEqual(C.captureFilename(1950,'Paris, France','webm'),'time-lens-paris-france-1950.webm'));
+t('GPS anchor actions',()=>{assert.strictEqual(C.gpsAnchorAction(12,8),'follow');assert.strictEqual(C.gpsAnchorAction(12,120),'hold');assert.strictEqual(C.gpsAnchorAction(200,8),'snap');assert.strictEqual(C.gpsAnchorAction(900,8),'reorigin');});
+console.log('camera-first checks passed');

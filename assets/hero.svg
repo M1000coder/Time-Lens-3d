@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2c98a"/>
+      <stop offset="0.55" stop-color="#d98e5f"/>
+      <stop offset="1" stop-color="#7a4a3a"/>
+    </linearGradient>
+    <linearGradient id="street" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b4636"/>
+      <stop offset="1" stop-color="#241a14"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1180" cy="190" r="80" fill="#ffe9bd" opacity="0.9"/>
+  <!-- distant rooftops -->
+  <g fill="#8a5a44">
+    <rect x="0" y="330" width="260" height="300"/>
+    <rect x="300" y="290" width="220" height="340"/>
+    <rect x="1080" y="300" width="240" height="330"/>
+    <rect x="1360" y="340" width="240" height="290"/>
+  </g>
+  <!-- street-level buildings -->
+  <g>
+    <polygon points="0,900 0,300 430,430 430,900" fill="#4a3428"/>
+    <polygon points="1600,900 1600,300 1170,430 1170,900" fill="#3d2c22"/>
+    <g fill="#ffd98f">
+      <rect x="70" y="430" width="52" height="76"/><rect x="170" y="455" width="52" height="76"/><rect x="270" y="480" width="52" height="76"/>
+      <rect x="70" y="580" width="52" height="76"/><rect x="170" y="600" width="52" height="76"/><rect x="270" y="620" width="52" height="76"/>
+      <rect x="1280" y="480" width="52" height="76"/><rect x="1380" y="455" width="52" height="76"/><rect x="1480" y="430" width="52" height="76"/>
+      <rect x="1280" y="620" width="52" height="76"/><rect x="1380" y="600" width="52" height="76"/><rect x="1480" y="580" width="52" height="76"/>
+    </g>
+  </g>
+  <polygon points="430,900 1170,900 920,630 680,630" fill="url(#street)"/>
+  <polygon points="792,900 808,900 804,650 796,650" fill="#e8d9b0" opacity="0.55"/>
+  <!-- camera viewfinder -->
+  <g fill="none" stroke="#ffffff" stroke-width="10" opacity="0.92">
+    <path d="M70 170 V80 H170"/><path d="M1430 80 H1530 V170"/>
+    <path d="M1530 640 V730 H1430"/><path d="M170 730 H70 V640"/>
+  </g>
+  <circle cx="800" cy="405" r="10" fill="#ffffff" opacity="0.9"/>
+  <circle cx="150" cy="140" r="16" fill="#e33b3b"/>
+  <text x="185" y="152" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="#ffffff">REC · 1950</text>
+  <text x="800" y="150" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="86" font-weight="800" fill="#ffffff">TIME LENS 3D</text>
+  <text x="800" y="205" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="38" fill="#fff4e0">Not a game. A historical camera for where you stand.</text>
+  <!-- date dial -->
+  <rect x="180" y="756" width="1240" height="104" rx="52" fill="#07111f" opacity="0.88"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#9fb6cc" text-anchor="middle">
+    <text x="330" y="822">1900</text><text x="560" y="822">1950</text><text x="1040" y="822">1980</text><text x="1270" y="822">Today</text>
+  </g>
+  <circle cx="800" cy="808" r="44" fill="#f2c98a"/>
+  <text x="800" y="822" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="800" fill="#241a14">1950</text>
+</svg>

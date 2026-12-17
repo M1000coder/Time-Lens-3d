@@ -1,0 +1,44 @@
+(function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.TimeLensCore=api;})(typeof self!=='undefined'?self:this,function(){
+'use strict';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function parseCoordinates(text){if(!text)return null;const m=String(text).trim().match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);if(!m)return null;const lat=+m[1],lon=+m[2];if(lat<-90||lat>90||lon<-180||lon>180)return null;return{lat,lon};}
+function haversine(a,b){const R=6371000,d=x=>x*Math.PI/180;const x=d(b.lat-a.lat),y=d(b.lon-a.lon);const h=Math.sin(x/2)**2+Math.cos(d(a.lat))*Math.cos(d(b.lat))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function isFrance(lat,lon){return lat>=41&&lat<=51.5&&lon>=-5.5&&lon<=10;}
+function layerForYear(year,lat,lon){year=+year;if(isFrance(lat,lon)){if(year<=1965)return'ign1950';if(year<=1980)return'ign1965';if(year<=1995)return'ign1980';if(year>=2016)return'ignNow';}if(year<2000)return'ohm';return'osm';}
+function eraStyle(year){year=+year;if(year<1800)return'blueprint';if(year<1914)return'sepia';if(year<1960)return'mono';if(year<2000)return'vintage';return'real';}
+function parseYear(value){if(value==null)return null;const m=String(value).match(/(1[5-9]\d\d|20\d\d)/);return m?+m[1]:null;}
+function visibleAtYear(tags,year){tags=tags||{};const s=parseYear(tags.start_date||tags['construction:start_date']||tags.year_of_construction);const e=parseYear(tags.end_date||tags.demolished_date);if(s&&year<s)return'future';if(e&&year>e)return'gone';return'present';}
+function buildingHeight(tags){tags=tags||{};let h=parseFloat(String(tags.height||'').replace(',','.'));if(Number.isFinite(h)&&h>0)return clamp(h,2,300);const levels=parseFloat(tags['building:levels']);if(Number.isFinite(levels)&&levels>0)return clamp(levels*3.1,2,300);const type=String(tags.building||'');if(/church|cathedral|tower/.test(type))return 28;if(/industrial|warehouse/.test(type))return 9;if(/house|residential|apartments/.test(type))return 9;return 7;}
+function shareParams(state){const p=new URLSearchParams();p.set('lat',(+state.lat).toFixed(6));p.set('lon',(+state.lon).toFixed(6));p.set('year',String(state.year));if(state.layer)p.set('layer',state.layer);if(state.style)p.set('style',state.style);if(state.name)p.set('name',state.name);return p.toString();}
+function readShareParams(search){const p=new URLSearchParams(search||'');const lat=parseFloat(p.get('lat')),lon=parseFloat(p.get('lon'));return{lat:Number.isFinite(lat)?lat:null,lon:Number.isFinite(lon)?lon:null,year:clamp(parseInt(p.get('year')||'2026',10)||2026,1700,2026),layer:p.get('layer')||'auto',style:p.get('style')||'auto',name:p.get('name')||''};}
+function tileFor(lat,lon,z){const n=2**z;const x=Math.floor((lon+180)/360*n);const r=lat*Math.PI/180;const y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);return{x:clamp(x,0,n-1),y:clamp(y,0,n-1),z};}
+function ignTileUrl(layer,z,x,y){const conf={'ign1950':['ORTHOIMAGERY.ORTHOPHOTOS.1950-1965','BDORTHOHISTORIQUE','image/png'],'ign1965':['ORTHOIMAGERY.ORTHOPHOTOS.1965-1980','BDORTHOHISTORIQUE','image/png'],'ign1980':['ORTHOIMAGERY.ORTHOPHOTOS.1980-1995','BDORTHOHISTORIQUE','image/png'],'ignNow':['ORTHOIMAGERY.ORTHOPHOTOS','normal','image/jpeg'],'ignPlan':['GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','normal','image/png']}[layer];if(!conf)return null;return `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${conf[0]}&STYLE=${conf[1]}&TILEMATRIXSET=PM&FORMAT=${encodeURIComponent(conf[2])}&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;}
+function googleLinks(lat,lon,name){const q=encodeURIComponent(name||`${lat},${lon}`);return{maps:`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,street:`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`,earth:`https://earth.google.com/web/search/${q}/@${lat},${lon},100a,500d,35y,0h,45t,0r`};}
+
+function seeded(n){let x=Math.sin((+n||0)*99991.17)*10000;return x-Math.floor(x);}
+function project(lat,lon,origin){const mLat=111320,mLon=111320*Math.cos(origin.lat*Math.PI/180);return{x:(lon-origin.lon)*mLon,y:(lat-origin.lat)*mLat};}
+function unproject(x,y,origin){const mLat=111320,mLon=111320*Math.cos(origin.lat*Math.PI/180);return{lat:origin.lat+y/mLat,lon:origin.lon+x/mLon};}
+function pointInPolygon(pt,poly){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i].x,yi=poly[i].y,xj=poly[j].x,yj=poly[j].y;if(((yi>pt.y)!==(yj>pt.y))&&(pt.x<(xj-xi)*(pt.y-yi)/(yj-yi)+xi))inside=!inside;}return inside;}
+function segmentDistance(pt,a,b){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1;let t=((pt.x-a.x)*dx+(pt.y-a.y)*dy)/l2;t=clamp(t,0,1);return Math.hypot(pt.x-(a.x+t*dx),pt.y-(a.y+t*dy));}
+function collides(pt,buildings,radius){radius=radius==null?.7:radius;for(const b of buildings||[]){const poly=b.local||b;if(!poly||poly.length<3)continue;if(pointInPolygon(pt,poly))return true;for(let i=0;i<poly.length;i++)if(segmentDistance(pt,poly[i],poly[(i+1)%poly.length])<radius)return true;}return false;}
+function moveWithCollision(pos,dx,dy,buildings){const next={x:pos.x+dx,y:pos.y+dy};if(!collides(next,buildings))return{...next,moved:true};const xOnly={x:pos.x+dx,y:pos.y};if(!collides(xOnly,buildings))return{...xOnly,moved:true,slid:'x'};const yOnly={x:pos.x,y:pos.y+dy};if(!collides(yOnly,buildings))return{...yOnly,moved:true,slid:'y'};return{...pos,moved:false};}
+function zoneKey(lat,lon,size){size=size||.004;return Math.floor(lat/size)+':'+Math.floor(lon/size);}
+function zoneCenter(key,size){size=size||.004;const[a,b]=String(key).split(':').map(Number);return{lat:(a+.5)*size,lon:(b+.5)*size};}
+function lodForDistance(d,quality){if(quality==='battery')return d<90?2:d<220?1:0;if(quality==='high')return d<260?2:d<620?1:0;return d<170?2:d<420?1:0;}
+function paletteForYear(year,lat,lon){year=+year;const france=isFrance(lat||48,lon||2);
+ if(year<1800)return{wall:['#cbb99a','#b7a27e','#d8c8ab'],roof:['#6b4a35','#7a563d','#59402f'],trim:'#efe3c8',road:'#8a7a63',sidewalk:'#a99a7f',tree:'#4d6b35',car:'#4a3525',sky:['#b8c9d6','#e8ddc4'],fog:'#d8cfb8'};
+ if(year<1914)return{wall:france?['#e8dcc3','#d9c6a5','#cbb493','#efe6d2']:['#d8c7ae','#c9b294','#e2d4bd'],roof:france?['#596579','#46536b','#6d4a3a']:['#6d4a3a','#7c5844','#4f5a68'],trim:'#fff7e6',road:'#6f6a61',sidewalk:'#b8ad99',tree:'#4f7a3a',car:'#2f2a26',sky:['#a9c7df','#f2e2bd'],fog:'#e4d7bd'};
+ if(year<1960)return{wall:['#e3d3b8','#d2bd9d','#c8b28f','#e9e0cd'],roof:['#5b6678','#744f3d','#4c5566'],trim:'#f7efdd',road:'#555b60',sidewalk:'#aaa294',tree:'#527c3d',car:'#31556b',sky:['#9fc3dd','#f4dfb8'],fog:'#e2d5ba'};
+ if(year<2000)return{wall:['#e8e0d0','#d8c9ae','#cbbfa8','#f0e9dc'],roof:['#596273','#7a5542','#46505e'],trim:'#ffffff',road:'#454b52',sidewalk:'#b5b0a4',tree:'#4e8440',car:'#7a2e2e',sky:['#8fc7e8','#eaf6ff'],fog:'#dbeaf2'};
+ return{wall:['#f2eadc','#e2d5bf','#d6c7ae','#ffffff'],roof:['#4b5563','#6b4a3a','#374151'],trim:'#ffffff',road:'#333a42',sidewalk:'#c7c2b8',tree:'#3f8a45',car:'#2563eb',sky:['#7dd3fc','#e0f2fe'],fog:'#dbeafe'};}
+function eraDetails(year){year=+year;return{vehicles:year<1900?'cart':year<1945?'early-car':year<1975?'classic-car':year<2005?'late-car':'modern-car',lamps:year<1880?'oil':year<1960?'vintage':'modern',signs:year<1950?'painted':year<1990?'retro':'modern',people:year<1914?'period-silhouette':'modern-silhouette',trees:year<1800?'sparse':'urban'};}
+function validHex(s){return /^#[0-9a-f]{6}$/i.test(String(s||''));}
+function normalizeHeading(h){return ((+h||0)%360+360)%360;}
+function headingDelta(from,to){return ((normalizeHeading(to)-normalizeHeading(from)+540)%360)-180;}
+function smoothHeading(from,to,amount){return normalizeHeading(normalizeHeading(from)+headingDelta(from,to)*clamp(amount==null?.18:amount,0,1));}
+function yearFromWheel(year,deltaY,fast){const step=fast?10:1;const dir=deltaY<0?1:deltaY>0?-1:0;return clamp(Math.round(year)+dir*step,1700,2026);}
+function captureFilename(year,place,ext){const slug=String(place||'place').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,42)||'place';return `time-lens-${slug}-${clamp(Math.round(year)||2026,1700,2026)}.${String(ext||'png').replace(/^\./,'')}`;}
+function gpsAnchorAction(distanceMeters,accuracyMeters){if(!Number.isFinite(distanceMeters))return'snap';if(distanceMeters>650)return'reorigin';if(distanceMeters>120)return'snap';return accuracyMeters>80?'hold':'follow';}
+
+return{clamp,seeded,project,unproject,pointInPolygon,segmentDistance,collides,moveWithCollision,zoneKey,zoneCenter,lodForDistance,paletteForYear,eraDetails,validHex,normalizeHeading,headingDelta,smoothHeading,yearFromWheel,captureFilename,gpsAnchorAction,parseCoordinates,haversine,isFrance,layerForYear,eraStyle,parseYear,visibleAtYear,buildingHeight,shareParams,readShareParams,tileFor,ignTileUrl,googleLinks};
+});

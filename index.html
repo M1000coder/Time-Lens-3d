@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Time Lens 3D — Historical camera for where you stand</title><meta name="description" content="Not a game: a free historical camera. Stand somewhere, turn your phone, change the date, and see that place reconstructed from archives and streamed 3D.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon.svg">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet"><link rel="stylesheet" href="styles.css"></head>
+<body class="camera-first">
+<div id="map" aria-label="Historical 3D map"></div><div id="mapCompare" aria-hidden="true"></div>
+<canvas id="walkCanvas" hidden aria-label="Historical camera view of the selected place and year"></canvas>
+<div id="walkHud" hidden>
+ <div class="walkTop glass"><div><strong id="streetName">Street</strong><span id="walkMeta">Reconstruction · sources in Archives</span></div><div id="perfHud">streaming…</div></div>
+ <canvas id="minimap" width="150" height="150" aria-label="Mini map"></canvas>
+ <div id="joystick" aria-label="Secondary virtual walk joystick" aria-hidden="true"><div id="joyKnob"></div></div>
+ <div class="walkButtons"><button id="followBtn" title="Follow my GPS">◎ GPS</button><button id="recenterBtn" title="Recenter">⌖</button><button id="walkGyroBtn" title="Gyroscope look">🧭</button><button id="archiveGhostBtn" title="Archive ghost overlay">◧ Archives</button><button id="exitWalkBtn" title="Exit walk">✕</button></div>
+ <div class="walkHint">Secondary virtual walk · joystick moves, drag looks</div>
+</div>
+<div id="cameraHud" aria-label="Historical camera controls">
+ <div class="cameraMeta glass"><span class="recDot" aria-hidden="true"></span><div><strong id="cameraPlace">Paris, France</strong><span id="cameraMetaLine">2026 · Today · reconstruction + archives</span></div></div>
+ <div class="cameraTools">
+  <button id="cameraSearchBtn" title="Search another place" aria-label="Search another place">⌕</button>
+  <button id="cameraSourcesBtn" title="Archives and sources" aria-label="Archives and sources">▤</button>
+  <button id="cameraPhotoBtn" title="Take a photo" aria-label="Take a photo">●</button>
+  <button id="cameraRecordBtn" title="Record video" aria-label="Record video">⏺</button>
+  <button id="virtualWalkBtn" title="Secondary virtual walk mode" aria-label="Secondary virtual walk mode">🚶</button>
+ </div>
+ <div id="cameraAccuracy" class="glass">Place preview · tap camera to use GPS</div>
+</div>
+<section id="launchOverlay" aria-label="Open the historical camera">
+ <div class="launchCard glass">
+  <div class="launchLens">◉</div>
+  <p class="eyebrow">NOT A GAME · A HISTORICAL CAMERA</p>
+  <h2>Stand here.<br>Change the date.</h2>
+  <p>Turn your phone landscape. With your permission, GPS anchors the view where you are, the gyroscope follows your hand, and physically walking updates the streamed historical scene.</p>
+  <button id="startCameraBtn" class="startCamera">🎥 Open camera here</button>
+  <div class="launchAlt"><button id="launchSearchBtn">Search a place</button><button id="launchDemoBtn">Preview Paris</button></div>
+  <small>Fullscreen, landscape, location and motion each need browser permission. No account, no key, nothing is uploaded by this app.</small>
+ </div>
+</section>
+<div id="compareHandle" hidden><span>◂ ▸</span></div>
+<header class="glass topbar">
+ <div class="brand"><div class="lens">◉</div><div><h1>TIME LENS <b>3D</b></h1><p id="placeName">Paris, France</p></div></div>
+ <form id="searchForm" class="search"><input id="searchInput" placeholder="Place, address or 48.8566, 2.3522" autocomplete="off"><button>⌕</button></form>
+ <div class="actions"><button id="locateBtn" title="Use my location">◎</button><button id="cameraBtn" title="First-person camera">🎥</button><button id="walkBtn" title="Secondary virtual walk">🚶</button><button id="cinemaBtn" title="Landscape cinema fullscreen">⛶</button><button id="gyroBtn" title="Gyroscope camera">🧭</button><button id="compareBtn" title="Before / after swipe">◧</button><button id="captureBtn" title="Save PNG">📷</button><button id="shareBtn" title="Share place + date">↗</button></div>
+</header>
+<aside class="glass panel" id="panel">
+ <button id="panelToggle">Archives & layers</button>
+ <div id="panelBody">
+  <label>Layer <select id="layerSelect"><option value="auto">Auto by date</option><option value="osm">Today · OpenFreeMap</option><option value="ohm">OpenHistoricalMap</option><option value="ign1950">IGN aerial 1950–1965</option><option value="ign1965">IGN aerial 1965–1980</option><option value="ign1980">IGN aerial 1980–1995</option><option value="ignNow">IGN aerial today</option><option value="ignPlan">Plan IGN</option></select></label>
+  <label>Era style <select id="styleSelect"><option value="auto">Auto by date</option><option value="real">Realistic stylized</option><option value="vintage">Vintage color</option><option value="mono">Black & white</option><option value="sepia">Sepia archive</option><option value="blueprint">Blueprint</option></select></label>
+  <div class="row"><button id="load3dBtn">Stream 3D buildings</button><button id="photosBtn">Find archive photos</button></div>
+  <div class="presets" aria-label="Year presets"><button data-year="1950">1950</button><button data-year="1980">1980</button><button data-year="2010">2010</button><button data-year="2026">Today</button></div>
+  <label>Time of day <select id="timeSelect"><option value="8">Morning</option><option value="13" selected>Midday</option><option value="18">Golden hour</option><option value="21">Night</option></select></label>
+  <label>Season <select id="seasonSelect"><option value="spring">Spring</option><option value="summer" selected>Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+  <label>Walk quality <select id="qualitySelect"><option value="auto" selected>Auto (fast)</option><option value="high">High detail</option><option value="balanced">Balanced</option><option value="battery">Battery saver</option></select></label>
+  <label>Walk speed <input id="speedRange" type="range" min="1" max="12" step="0.5" value="4"></label>
+  <label>Archive ghost opacity <input id="ghostRange" type="range" min="0" max="100" value="0"></label>
+  <div class="row"><button id="favBtn">☆ Favorite</button><select id="favSelect"><option value="">Favorites…</option></select></div>
+  <div id="status" role="status">Historical camera: GPS anchors where you stand, turning the phone looks around, and the huge date dial changes the year of this exact place.</div><p class="muted"><b>Camera first:</b> physically walk and GPS updates the scene · drag/gyro = look · mouse wheel or date dial = change year. The joystick is only a secondary virtual-walk fallback.</p>
+  <div id="accuracy"></div>
+  <h2>Archive photos near here</h2><div id="photos" class="photos"><p class="muted">Wikimedia Commons photos are sorted by distance to the selected year. Each card shows date, author and licence.</p></div>
+  <h2>Official time portals</h2><div class="links" id="portalLinks"></div>
+  <details><summary>Optional free keys (stored only in this browser)</summary>
+   <input id="europeanaKey" placeholder="Europeana free API key"><input id="mapillaryToken" placeholder="Mapillary free client token"><input id="aiKey" placeholder="OpenRouter free key (optional AI)">
+   <div class="row"><button id="europeanaBtn">Europeana</button><button id="mapillaryBtn">Mapillary</button><button id="aiBtn">AI era brief</button></div>
+   <p class="muted">No key is required for the core app. AI must cite the sources shown and never invent an archive.</p><div id="aiOut"></div>
+  </details>
+  <p class="muted">3D is a labelled reconstruction from open data, not a photograph of the past. Archive coverage varies by place and date.</p>
+ </div>
+</aside>
+<section class="glass timeline dateDial" aria-label="Change the date of this place">
+ <button id="playBtn" title="Play time">▶</button>
+ <div class="yearBox"><strong id="yearLabel">2026</strong><span id="eraLabel">Today</span></div>
+ <input id="yearRange" type="range" min="1700" max="2026" step="1" value="2026" aria-label="Year">
+ <div class="datePresets" aria-label="Year presets"><button data-year="1900">1900</button><button data-year="1950">1950</button><button data-year="1980">1980</button><button data-year="2010">2010</button><button data-year="2026">Today</button></div>
+ <div class="ticks"><span>1700</span><span>1800</span><span>1900</span><span>1950</span><span>2000</span><span>2026</span></div>
+</section>
+<div id="toast" hidden></div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="core.js"></script><script src="app.js"></script>
+</body></html>
